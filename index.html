@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>📋 본부 업무·수요조사 기한 관리</title>
+<style>
+  :root {
+    --bg: #f4f3ef;
+    --surface: #ffffff;
+    --surface2: #f8f7f4;
+    --border: #e2e0d8;
+    --border2: #ccc9be;
+    --text: #1a1916;
+    --text2: #5a5950;
+    --text3: #8a8878;
+    --accent: #2c5f8a;
+    --accent-light: #e8f0f8;
+    --urgent: #c0392b;
+    --urgent-light: #fdf0ef;
+    --progress: #1e7a4a;
+    --progress-light: #eef7f2;
+    --done: #4a7a4a;
+    --done-light: #eef7ee;
+    --over: #b85a10;
+    --over-light: #fef3ec;
+    --radius: 12px;
+    --radius-sm: 8px;
+    --shadow: 0 2px 12px rgba(0,0,0,0.08);
+    --shadow-sm: 0 1px 4px rgba(0,0,0,0.06);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1a1916;
+      --surface: #252421;
+      --surface2: #2e2c29;
+      --border: #3a3833;
+      --border2: #4a4843;
+      --text: #e8e6e0;
+      --text2: #a8a698;
+      --text3: #6a6860;
+      --accent: #5a9fd4;
+      --accent-light: #1a2a3a;
+      --urgent-light: #2a1a18;
+      --progress-light: #1a2a20;
+      --done-light: #1a2a1a;
+      --over-light: #2a1e10;
+    }
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+  
+  /* HEADER */
+  .header { background: var(--surface); border-bottom: 1px solid var(--border); padding: 16px 20px; position: sticky; top: 0; z-index: 100; }
+  .header-inner { max-width: 900px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .header-title { font-size: 17px; font-weight: 700; letter-spacing: -0.3px; }
+  .header-title span { color: var(--accent); }
+  .header-nav { display: flex; gap: 6px; }
+  .nav-btn { padding: 8px 14px; border: 1px solid var(--border2); background: var(--surface2); border-radius: var(--radius-sm); font-size: 13px; font-weight: 600; color: var(--text2); cursor: pointer; transition: all .15s; }
+  .nav-btn:hover, .nav-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+  /* MAIN */
+  .main { max-width: 900px; margin: 0 auto; padding: 20px 16px 60px; }
+
+  /* SUMMARY CARDS */
+  .summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin-bottom: 24px; }
+  .scard { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; text-align: center; }
+  .scard-label { font-size: 11px; color: var(--text3); font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px; }
+  .scard-num { font-size: 28px; font-weight: 800; line-height: 1; }
+  .scard.urgent .scard-num { color: var(--urgent); }
+  .scard.progress .scard-num { color: var(--accent); }
+  .scard.done .scard-num { color: var(--done); }
+  .scard.over .scard-num { color: var(--over); }
+
+  /* TAB PANELS */
+  .panel { display: none; }
+  .panel.active { display: block; }
+
+  /* ADD BUTTON */
+  .add-btn { display: flex; align-items: center; gap: 8px; background: var(--accent); color: #fff; border: none; border-radius: var(--radius-sm); padding: 10px 18px; font-size: 14px; font-weight: 700; cursor: pointer; margin-bottom: 16px; transition: opacity .15s; }
+  .add-btn:hover { opacity: 0.88; }
+
+  /* TASK TABLE */
+  .task-table-wrap { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow-sm); }
+  .task-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  .task-table thead th { background: var(--surface2); padding: 10px 14px; text-align: left; font-size: 11px; font-weight: 700; color: var(--text3); text-transform: uppercase; letter-spacing: 0.5px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  .task-table tbody tr { border-bottom: 1px solid var(--border); transition: background .1s; cursor: pointer; }
+  .task-table tbody tr:last-child { border-bottom: none; }
+  .task-table tbody tr:hover { background: var(--surface2); }
+  .task-table td { padding: 12px 14px; vertical-align: middle; }
+  .task-table td.no { color: var(--text3); font-size: 12px; width: 36px; }
+  .task-table td.title { font-weight: 600; max-width: 200px; }
+  .task-table td.org { color: var(--text2); font-size: 12px; white-space: nowrap; }
+  .task-table td.date { white-space: nowrap; font-size: 13px; }
+  .task-table td.dday { text-align: center; font-weight: 700; font-size: 13px; white-space: nowrap; }
+  .task-table td.action { text-align: center; white-space: nowrap; }
+
+  /* STATUS BADGE */
+  .badge { display: inline-flex; align-items: center; padding: 3px 8px; border-radius: 20px; font-size: 11px; font-weight: 700; white-space: nowrap; }
+  .badge.urgent { background: var(--urgent-light); color: var(--urgent); }
+  .badge.progress { background: var(--progress-light); color: var(--progress); }
+  .badge.done { background: var(--done-light); color: var(--done); }
+  .badge.over { background: var(--over-light); color: var(--over); }
+
+  /* ICON BUTTONS */
+  .icon-btn { background: none; border: 1px solid var(--border); border-radius: 6px; padding: 5px 8px; cursor: pointer; font-size: 13px; color: var(--text2); margin: 0 2px; transition: all .12s; }
+  .icon-btn:hover { background: var(--surface2); }
+  .icon-btn.del:hover { background: var(--urgent-light); color: var(--urgent); border-color: var(--urgent); }
+  .icon-btn.done-btn:hover { background: var(--done-light); color: var(--done); border-color: var(--done); }
+
+  /* CALENDAR */
+  .cal-header { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+  .cal-nav { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 8px 14px; font-size: 16px; cursor: pointer; color: var(--text2); font-weight: 700; }
+  .cal-nav:hover { background: var(--surface2); }
+  .cal-month-label { font-size: 20px; font-weight: 800; flex: 1; }
+  .calendar-grid { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow-sm); }
+  .cal-day-headers { display: grid; grid-template-columns: repeat(7, 1fr); border-bottom: 1px solid var(--border); }
+  .cal-day-hdr { text-align: center; padding: 10px 4px; font-size: 12px; font-weight: 700; color: var(--text3); }
+  .cal-day-hdr:first-child { color: #e05555; }
+  .cal-day-hdr:last-child { color: var(--accent); }
+  .cal-weeks { display: grid; }
+  .cal-week { display: grid; grid-template-columns: repeat(7, 1fr); border-bottom: 1px solid var(--border); }
+  .cal-week:last-child { border-bottom: none; }
+  .cal-cell { min-height: 88px; padding: 8px 6px; border-right: 1px solid var(--border); position: relative; cursor: default; transition: background .1s; }
+  .cal-cell:last-child { border-right: none; }
+  .cal-cell:nth-child(1) .cal-date { color: #e05555; }
+  .cal-cell:nth-child(7) .cal-date { color: var(--accent); }
+  .cal-cell.other-month { background: var(--surface2); }
+  .cal-cell.other-month .cal-date { color: var(--text3); opacity: 0.5; }
+  .cal-cell.today { background: var(--accent-light); }
+  .cal-cell.today .cal-date { background: var(--accent); color: #fff; border-radius: 50%; width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; }
+  .cal-date { font-size: 13px; font-weight: 700; margin-bottom: 4px; width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; }
+  .cal-tasks { display: flex; flex-direction: column; gap: 2px; }
+  .cal-task-chip { font-size: 10px; font-weight: 600; padding: 2px 5px; border-radius: 4px; line-height: 1.3; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; cursor: pointer; }
+  .cal-task-chip.urgent { background: var(--urgent-light); color: var(--urgent); }
+  .cal-task-chip.progress { background: var(--progress-light); color: var(--progress); }
+  .cal-task-chip.done { background: var(--done-light); color: var(--done); }
+  .cal-task-chip.over { background: var(--over-light); color: var(--over); }
+
+  /* MODAL */
+  .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 200; align-items: center; justify-content: center; padding: 16px; }
+  .modal-overlay.open { display: flex; }
+  .modal { background: var(--surface); border-radius: var(--radius); padding: 24px; width: 100%; max-width: 520px; max-height: 90vh; overflow-y: auto; box-shadow: 0 8px 40px rgba(0,0,0,0.2); }
+  .modal-title { font-size: 17px; font-weight: 800; margin-bottom: 20px; color: var(--accent); }
+  .form-group { margin-bottom: 16px; }
+  .form-label { font-size: 12px; font-weight: 700; color: var(--text3); text-transform: uppercase; letter-spacing: 0.4px; margin-bottom: 6px; display: block; }
+  .form-input { width: 100%; padding: 10px 12px; border: 1px solid var(--border2); border-radius: var(--radius-sm); font-size: 14px; background: var(--surface2); color: var(--text); outline: none; transition: border-color .15s; }
+  .form-input:focus { border-color: var(--accent); }
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .form-actions { display: flex; gap: 10px; margin-top: 24px; }
+  .btn-primary { flex: 1; padding: 12px; background: var(--accent); color: #fff; border: none; border-radius: var(--radius-sm); font-size: 15px; font-weight: 700; cursor: pointer; transition: opacity .15s; }
+  .btn-primary:hover { opacity: 0.88; }
+  .btn-cancel { padding: 12px 18px; background: var(--surface2); color: var(--text2); border: 1px solid var(--border2); border-radius: var(--radius-sm); font-size: 15px; font-weight: 600; cursor: pointer; }
+  .btn-cancel:hover { background: var(--border); }
+
+  /* DETAIL VIEW */
+  .detail-field { margin-bottom: 14px; }
+  .detail-label { font-size: 11px; font-weight: 700; color: var(--text3); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px; }
+  .detail-value { font-size: 14px; color: var(--text); line-height: 1.5; }
+  .detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px; }
+  .detail-actions { display: flex; gap: 10px; margin-top: 20px; flex-wrap: wrap; }
+  .btn-edit { flex: 1; padding: 10px; background: var(--accent-light); color: var(--accent); border: 1px solid var(--accent); border-radius: var(--radius-sm); font-size: 14px; font-weight: 700; cursor: pointer; }
+  .btn-done-mark { flex: 1; padding: 10px; background: var(--done-light); color: var(--done); border: 1px solid var(--done); border-radius: var(--radius-sm); font-size: 14px; font-weight: 700; cursor: pointer; }
+  .btn-delete { padding: 10px 16px; background: var(--urgent-light); color: var(--urgent); border: 1px solid var(--urgent); border-radius: var(--radius-sm); font-size: 14px; font-weight: 700; cursor: pointer; }
+
+  /* MOBILE */
+  .mobile-cards { display: none; flex-direction: column; gap: 10px; }
+  .task-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; cursor: pointer; transition: box-shadow .15s; }
+  .task-card:hover { box-shadow: var(--shadow); }
+  .task-card-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 8px; }
+  .task-card-title { font-weight: 700; font-size: 15px; }
+  .task-card-meta { font-size: 12px; color: var(--text2); margin-top: 4px; }
+  .task-card-bottom { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); }
+
+  /* EMPTY STATE */
+  .empty { text-align: center; padding: 48px 20px; color: var(--text3); }
+  .empty-icon { font-size: 40px; margin-bottom: 12px; }
+  .empty-text { font-size: 15px; }
+
+  @media (max-width: 640px) {
+    .header-title { font-size: 14px; }
+    .task-table-wrap { display: none; }
+    .mobile-cards { display: flex; }
+    .form-row { grid-template-columns: 1fr; }
+    .detail-grid { grid-template-columns: 1fr; }
+    .summary { grid-template-columns: repeat(2, 1fr); }
+    .cal-cell { min-height: 60px; padding: 4px 3px; }
+    .cal-task-chip { font-size: 9px; padding: 1px 3px; }
+    .cal-date { font-size: 11px; }
+  }
+  @media (min-width: 641px) {
+    .mobile-cards { display: none; }
+  }
+  
+  .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: var(--text); color: var(--surface); padding: 12px 24px; border-radius: var(--radius); font-size: 14px; font-weight: 600; z-index: 999; opacity: 0; transition: opacity .25s; pointer-events: none; }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-inner">
+    <div class="header-title">📋 <span>본부 업무</span>·수요조사 기한 관리</div>
+    <div class="header-nav">
+      <button class="nav-btn active" onclick="switchTab('list')">📝 목록</button>
+      <button class="nav-btn" onclick="switchTab('calendar')">📅 캘린더</button>
+    </div>
+  </div>
+</div>
+
+<div class="main">
+  <!-- SUMMARY -->
+  <div class="summary" id="summary"></div>
+
+  <!-- LIST PANEL -->
+  <div class="panel active" id="panel-list">
+    <button class="add-btn" onclick="openAddModal()">＋ 새 업무 추가</button>
+    <div class="task-table-wrap">
+      <table class="task-table">
+        <thead>
+          <tr>
+            <th>No.</th>
+            <th>업무 제목</th>
+            <th>발신처</th>
+            <th>수신일</th>
+            <th>기한</th>
+            <th>D-Day</th>
+            <th>상태</th>
+            <th>완료일</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="task-tbody"></tbody>
+      </table>
+    </div>
+    <div class="mobile-cards" id="mobile-cards"></div>
+  </div>
+
+  <!-- CALENDAR PANEL -->
+  <div class="panel" id="panel-calendar">
+    <div class="cal-header">
+      <button class="cal-nav" onclick="changeMonth(-1)">‹</button>
+      <div class="cal-month-label" id="cal-month-label"></div>
+      <button class="cal-nav" onclick="changeMonth(1)">›</button>
+    </div>
+    <div class="calendar-grid">
+      <div class="cal-day-headers">
+        <div class="cal-day-hdr">일</div>
+        <div class="cal-day-hdr">월</div>
+        <div class="cal-day-hdr">화</div>
+        <div class="cal-day-hdr">수</div>
+        <div class="cal-day-hdr">목</div>
+        <div class="cal-day-hdr">금</div>
+        <div class="cal-day-hdr">토</div>
+      </div>
+      <div class="cal-weeks" id="cal-weeks"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ADD/EDIT MODAL -->
+<div class="modal-overlay" id="form-modal">
+  <div class="modal">
+    <div class="modal-title" id="modal-title">새 업무 추가</div>
+    <div class="form-group">
+      <label class="form-label">업무 제목 *</label>
+      <input class="form-input" id="f-title" placeholder="예: 예산 수요조사 제출" />
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">발신처 (본부/부서)</label>
+        <input class="form-input" id="f-org" placeholder="예: 기획조정실" />
+      </div>
+      <div class="form-group">
+        <label class="form-label">회신 방법</label>
+        <input class="form-input" id="f-reply" placeholder="예: 공문+이메일" />
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">수신일 *</label>
+        <input class="form-input" type="date" id="f-recv" />
+      </div>
+      <div class="form-group">
+        <label class="form-label">기한 *</label>
+        <input class="form-input" type="date" id="f-deadline" />
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">요청 내용 요약</label>
+      <textarea class="form-input" id="f-summary" rows="2" placeholder="요청 내용을 간략히 입력하세요"></textarea>
+    </div>
+    <div class="form-group">
+      <label class="form-label">담당 조치</label>
+      <textarea class="form-input" id="f-action" rows="2" placeholder="담당자 조치사항을 입력하세요"></textarea>
+    </div>
+    <div class="form-group">
+      <label class="form-label">완료일 (완료 시 입력)</label>
+      <input class="form-input" type="date" id="f-done-date" />
+    </div>
+    <div class="form-group">
+      <label class="form-label">비고</label>
+      <input class="form-input" id="f-note" placeholder="기타 메모" />
+    </div>
+    <div class="form-actions">
+      <button class="btn-cancel" onclick="closeModal('form-modal')">취소</button>
+      <button class="btn-primary" onclick="saveTask()">저장</button>
+    </div>
+  </div>
+</div>
+
+<!-- DETAIL MODAL -->
+<div class="modal-overlay" id="detail-modal">
+  <div class="modal">
+    <div id="detail-content"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const STORAGE_KEY = 'bkbm_tasks_v2';
+const today = new Date();
+today.setHours(0,0,0,0);
+
+let tasks = [];
+let editingId = null;
+let calYear = today.getFullYear();
+let calMonth = today.getMonth();
+
+// ── STORAGE ─────────────────────────────────────
+function save() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks)); } catch(e) {}
+}
+function load() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) { tasks = JSON.parse(raw); return; }
+  } catch(e) {}
+  // 초기 데이터 (엑셀에서 가져온 3개 업무)
+  tasks = [
+    { id: uid(), no: 1, title: '예산 수요조사 제출', org: '기획조정실', reply: '공문+이메일', recvDate: '2026-03-07', deadline: '2026-03-12', summary: '2025년도 예산 수요 조사표 작성 후 기획조정실 제출', action: '각 팀장 의견 취합 후 조사표 작성', doneDate: '', note: '' },
+    { id: uid(), no: 2, title: '교육 수요조사', org: '인사혁신처', reply: '이메일', recvDate: '2026-03-09', deadline: '2026-03-17', summary: '상반기 직무교육 수요조사 제출 요청', action: '직원 개인별 희망과목 조사 후 제출', doneDate: '', note: '' },
+    { id: uid(), no: 3, title: '자체감사 자료 제출', org: '감사실', reply: '공문', recvDate: '2026-03-10', deadline: '2026-03-24', summary: '연간 자체감사 증빙자료 취합·제출', action: '관련 부서 증빙자료 취합 중', doneDate: '', note: '' },
+  ];
+  save();
+}
+
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2,6); }
+
+// ── STATUS ───────────────────────────────────────
+function getStatus(task) {
+  if (task.doneDate) return 'done';
+  if (!task.deadline) return 'progress';
+  const dl = new Date(task.deadline); dl.setHours(0,0,0,0);
+  const diff = Math.ceil((dl - today) / 86400000);
+  if (diff < 0) return 'over';
+  if (diff <= 3) return 'urgent';
+  return 'progress';
+}
+function getDDay(task) {
+  if (!task.deadline) return '-';
+  if (task.doneDate) return '완료';
+  const dl = new Date(task.deadline); dl.setHours(0,0,0,0);
+  const diff = Math.ceil((dl - today) / 86400000);
+  if (diff === 0) return 'D-Day';
+  if (diff > 0) return 'D-' + diff;
+  return 'D+' + Math.abs(diff);
+}
+const statusLabel = { urgent: '긴급', progress: '진행', done: '완료', over: '초과' };
+
+// ── RENDER ───────────────────────────────────────
+function render() {
+  renderSummary();
+  renderTable();
+  renderMobileCards();
+  renderCalendar();
+}
+
+function renderSummary() {
+  const total = tasks.length;
+  let urgent = 0, done = 0, progress = 0, over = 0;
+  tasks.forEach(t => {
+    const s = getStatus(t);
+    if (s === 'urgent') urgent++;
+    else if (s === 'done') done++;
+    else if (s === 'over') over++;
+    else progress++;
+  });
+  document.getElementById('summary').innerHTML = `
+    <div class="scard"><div class="scard-label">전체 업무</div><div class="scard-num">${total}</div></div>
+    <div class="scard urgent"><div class="scard-label">긴급 (3일 이내)</div><div class="scard-num">${urgent}</div></div>
+    <div class="scard progress"><div class="scard-label">진행 중</div><div class="scard-num">${progress}</div></div>
+    <div class="scard done"><div class="scard-label">완료</div><div class="scard-num">${done}</div></div>
+    <div class="scard over"><div class="scard-label">기한 초과</div><div class="scard-num">${over}</div></div>
+  `;
+}
+
+function renderTable() {
+  const tbody = document.getElementById('task-tbody');
+  if (!tasks.length) {
+    tbody.innerHTML = '<tr><td colspan="9"><div class="empty"><div class="empty-icon">📋</div><div class="empty-text">등록된 업무가 없습니다</div></div></td></tr>';
+    return;
+  }
+  tbody.innerHTML = tasks.map((t,i) => {
+    const s = getStatus(t);
+    return `<tr onclick="openDetail('${t.id}')">
+      <td class="no">${i+1}</td>
+      <td class="title">${esc(t.title)}</td>
+      <td class="org">${esc(t.org)}</td>
+      <td class="date">${t.recvDate || '-'}</td>
+      <td class="date">${t.deadline || '-'}</td>
+      <td class="dday" style="color:${s==='done'?'var(--done)':s==='urgent'?'var(--urgent)':s==='over'?'var(--over)':'var(--accent)'}">${getDDay(t)}</td>
+      <td><span class="badge ${s}">${statusLabel[s]}</span></td>
+      <td class="date">${t.doneDate || '-'}</td>
+      <td class="action" onclick="event.stopPropagation()">
+        <button class="icon-btn done-btn" title="완료 처리" onclick="markDone('${t.id}')">✓</button>
+        <button class="icon-btn" title="수정" onclick="openEditModal('${t.id}')">✎</button>
+        <button class="icon-btn del" title="삭제" onclick="deleteTask('${t.id}')">✕</button>
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+function renderMobileCards() {
+  const el = document.getElementById('mobile-cards');
+  if (!tasks.length) {
+    el.innerHTML = '<div class="empty"><div class="empty-icon">📋</div><div class="empty-text">등록된 업무가 없습니다</div></div>';
+    return;
+  }
+  el.innerHTML = tasks.map(t => {
+    const s = getStatus(t);
+    return `<div class="task-card" onclick="openDetail('${t.id}')">
+      <div class="task-card-top">
+        <div>
+          <div class="task-card-title">${esc(t.title)}</div>
+          <div class="task-card-meta">${esc(t.org)} · ${t.deadline || '기한 없음'}</div>
+        </div>
+        <span class="badge ${s}">${statusLabel[s]}</span>
+      </div>
+      <div class="task-card-bottom">
+        <span style="font-weight:700;color:${s==='done'?'var(--done)':s==='urgent'?'var(--urgent)':s==='over'?'var(--over)':'var(--accent)'};font-size:15px">${getDDay(t)}</span>
+        <div onclick="event.stopPropagation()">
+          <button class="icon-btn done-btn" onclick="markDone('${t.id}')">✓ 완료</button>
+          <button class="icon-btn" onclick="openEditModal('${t.id}')">✎</button>
+          <button class="icon-btn del" onclick="deleteTask('${t.id}')">✕</button>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ── CALENDAR ─────────────────────────────────────
+function renderCalendar() {
+  document.getElementById('cal-month-label').textContent = `${calYear}년 ${calMonth+1}월`;
+  const first = new Date(calYear, calMonth, 1);
+  const last = new Date(calYear, calMonth+1, 0);
+  const startDay = first.getDay();
+  const cells = [];
+  for (let i = 0; i < startDay; i++) {
+    const d = new Date(calYear, calMonth, 1 - (startDay - i));
+    cells.push({ date: d, other: true });
+  }
+  for (let d = 1; d <= last.getDate(); d++) {
+    cells.push({ date: new Date(calYear, calMonth, d), other: false });
+  }
+  while (cells.length % 7 !== 0) {
+    const last2 = cells[cells.length-1].date;
+    cells.push({ date: new Date(last2.getFullYear(), last2.getMonth(), last2.getDate()+1), other: true });
+  }
+  const weeks = [];
+  for (let i = 0; i < cells.length; i += 7) weeks.push(cells.slice(i, i+7));
+
+  const weeksEl = document.getElementById('cal-weeks');
+  weeksEl.innerHTML = weeks.map(week => `
+    <div class="cal-week">${week.map((cell, wi) => {
+      const isToday = cell.date.toDateString() === today.toDateString();
+      const dateStr = fmtDate(cell.date);
+      const dayTasks = tasks.filter(t => t.deadline === dateStr);
+      return `<div class="cal-cell${cell.other?' other-month':''}${isToday?' today':''}">
+        <div class="cal-date">${cell.date.getDate()}</div>
+        <div class="cal-tasks">${dayTasks.map(t => {
+          const s = getStatus(t);
+          return `<div class="cal-task-chip ${s}" title="${esc(t.title)}" onclick="openDetail('${t.id}')">${esc(t.title)}</div>`;
+        }).join('')}</div>
+      </div>`;
+    }).join('')}</div>
+  `).join('');
+}
+
+function changeMonth(dir) {
+  calMonth += dir;
+  if (calMonth > 11) { calMonth = 0; calYear++; }
+  if (calMonth < 0) { calMonth = 11; calYear--; }
+  renderCalendar();
+}
+
+// ── DETAIL ───────────────────────────────────────
+function openDetail(id) {
+  const t = tasks.find(x => x.id === id);
+  if (!t) return;
+  const s = getStatus(t);
+  document.getElementById('detail-content').innerHTML = `
+    <div class="modal-title">${esc(t.title)}</div>
+    <div style="margin-bottom:16px"><span class="badge ${s}">${statusLabel[s]}</span>
+    <span style="margin-left:10px;font-weight:700;font-size:16px;color:${s==='done'?'var(--done)':s==='urgent'?'var(--urgent)':s==='over'?'var(--over)':'var(--accent)'}">${getDDay(t)}</span></div>
+    <div class="detail-grid">
+      <div class="detail-field"><div class="detail-label">발신처</div><div class="detail-value">${esc(t.org)||'-'}</div></div>
+      <div class="detail-field"><div class="detail-label">회신 방법</div><div class="detail-value">${esc(t.reply)||'-'}</div></div>
+      <div class="detail-field"><div class="detail-label">수신일</div><div class="detail-value">${t.recvDate||'-'}</div></div>
+      <div class="detail-field"><div class="detail-label">기한</div><div class="detail-value">${t.deadline||'-'}</div></div>
+    </div>
+    <div class="detail-field"><div class="detail-label">요청 내용 요약</div><div class="detail-value">${esc(t.summary)||'-'}</div></div>
+    <div class="detail-field"><div class="detail-label">담당 조치</div><div class="detail-value">${esc(t.action)||'-'}</div></div>
+    <div class="detail-grid">
+      <div class="detail-field"><div class="detail-label">완료일</div><div class="detail-value">${t.doneDate||'-'}</div></div>
+      <div class="detail-field"><div class="detail-label">비고</div><div class="detail-value">${esc(t.note)||'-'}</div></div>
+    </div>
+    <div class="detail-actions">
+      <button class="btn-edit" onclick="closeModal('detail-modal');openEditModal('${t.id}')">✎ 수정</button>
+      ${!t.doneDate ? `<button class="btn-done-mark" onclick="markDone('${t.id}');closeModal('detail-modal')">✓ 완료 처리</button>` : ''}
+      <button class="btn-delete" onclick="deleteTask('${t.id}');closeModal('detail-modal')">✕ 삭제</button>
+    </div>
+    <div style="margin-top:14px"><button class="btn-cancel" onclick="closeModal('detail-modal')" style="width:100%">닫기</button></div>
+  `;
+  document.getElementById('detail-modal').classList.add('open');
+}
+
+// ── ADD/EDIT MODAL ────────────────────────────────
+function openAddModal() {
+  editingId = null;
+  document.getElementById('modal-title').textContent = '새 업무 추가';
+  ['f-title','f-org','f-reply','f-summary','f-action','f-note'].forEach(id => document.getElementById(id).value = '');
+  ['f-recv','f-deadline','f-done-date'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('f-recv').value = fmtDate(today);
+  document.getElementById('form-modal').classList.add('open');
+}
+
+function openEditModal(id) {
+  const t = tasks.find(x => x.id === id);
+  if (!t) return;
+  editingId = id;
+  document.getElementById('modal-title').textContent = '업무 수정';
+  document.getElementById('f-title').value = t.title || '';
+  document.getElementById('f-org').value = t.org || '';
+  document.getElementById('f-reply').value = t.reply || '';
+  document.getElementById('f-recv').value = t.recvDate || '';
+  document.getElementById('f-deadline').value = t.deadline || '';
+  document.getElementById('f-summary').value = t.summary || '';
+  document.getElementById('f-action').value = t.action || '';
+  document.getElementById('f-done-date').value = t.doneDate || '';
+  document.getElementById('f-note').value = t.note || '';
+  document.getElementById('form-modal').classList.add('open');
+}
+
+function saveTask() {
+  const title = document.getElementById('f-title').value.trim();
+  if (!title) { showToast('업무 제목을 입력하세요'); return; }
+  const deadline = document.getElementById('f-deadline').value;
+  if (!deadline) { showToast('기한을 입력하세요'); return; }
+
+  if (editingId) {
+    const t = tasks.find(x => x.id === editingId);
+    if (t) {
+      t.title = title;
+      t.org = document.getElementById('f-org').value.trim();
+      t.reply = document.getElementById('f-reply').value.trim();
+      t.recvDate = document.getElementById('f-recv').value;
+      t.deadline = deadline;
+      t.summary = document.getElementById('f-summary').value.trim();
+      t.action = document.getElementById('f-action').value.trim();
+      t.doneDate = document.getElementById('f-done-date').value;
+      t.note = document.getElementById('f-note').value.trim();
+    }
+    showToast('업무가 수정되었습니다');
+  } else {
+    tasks.push({
+      id: uid(), no: tasks.length + 1,
+      title, org: document.getElementById('f-org').value.trim(),
+      reply: document.getElementById('f-reply').value.trim(),
+      recvDate: document.getElementById('f-recv').value,
+      deadline,
+      summary: document.getElementById('f-summary').value.trim(),
+      action: document.getElementById('f-action').value.trim(),
+      doneDate: document.getElementById('f-done-date').value,
+      note: document.getElementById('f-note').value.trim(),
+    });
+    showToast('새 업무가 추가되었습니다');
+  }
+  save(); render();
+  closeModal('form-modal');
+}
+
+function markDone(id) {
+  const t = tasks.find(x => x.id === id);
+  if (!t) return;
+  if (!t.doneDate) {
+    t.doneDate = fmtDate(today);
+    showToast('완료 처리되었습니다');
+  } else {
+    t.doneDate = '';
+    showToast('완료가 취소되었습니다');
+  }
+  save(); render();
+}
+
+function deleteTask(id) {
+  if (!confirm('이 업무를 삭제하시겠습니까?')) return;
+  tasks = tasks.filter(x => x.id !== id);
+  save(); render();
+  showToast('삭제되었습니다');
+}
+
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+document.querySelectorAll('.modal-overlay').forEach(el => {
+  el.addEventListener('click', e => { if (e.target === el) el.classList.remove('open'); });
+});
+
+function switchTab(tab) {
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('panel-' + tab).classList.add('active');
+  event.currentTarget.classList.add('active');
+  if (tab === 'calendar') renderCalendar();
+}
+
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 2200);
+}
+
+function fmtDate(d) {
+  return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+}
+function esc(s) {
+  if (!s) return '';
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// ── INIT ─────────────────────────────────────────
+load();
+render();
+</script>
+</body>
+</html>
